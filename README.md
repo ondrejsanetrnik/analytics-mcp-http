@@ -19,6 +19,7 @@ The server reads Google data with a service account.
 - `BASE_URL` — public URL, e.g. `https://analytics-mcp.gramodesky.cz`
 - `JWT_SIGNING_KEY` — random secret for the tokens that the server gives to MCP clients
 - `ALLOWED_EMAILS` — comma-separated list of Google e-mails
+- `SERVICE_TOKEN` — optional static Bearer token for headless clients (Gramík). It can read, but it cannot use the GTM write tools.
 - `GA4_PROPERTY_ID`, `GSC_SITE_URL` — optional defaults (e.g. `sc-domain:gramodesky.cz`)
 - `FASTMCP_HOME` — `/data`. Mount a persistent volume there.
 

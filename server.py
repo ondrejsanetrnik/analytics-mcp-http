@@ -4,6 +4,7 @@ Users sign in with Google (OAuth proxy). Only e-mails in ALLOWED_EMAILS can call
 The Google data is read with a service account (GOOGLE_SA_JSON).
 """
 
+import hmac
 import json
 import os
 from functools import cache
@@ -13,6 +14,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.auth.auth import AccessToken
 from fastmcp.server.auth.providers.google import GoogleProvider, GoogleTokenVerifier
+from fastmcp.server.dependencies import get_access_token
 from google.analytics.admin_v1beta import AnalyticsAdminServiceClient
 from google.analytics.data_v1beta import BetaAnalyticsDataClient
 from google.analytics.data_v1beta.types import (
@@ -41,6 +43,9 @@ GTM_WORKSPACE_PREFIX = "MCP: "
 ALLOWED_EMAILS = {
     e.strip().lower() for e in os.environ.get("ALLOWED_EMAILS", "").split(",") if e.strip()
 }
+# Static bearer token for headless clients (the Gramík chat agent) that cannot do the Google sign-in.
+SERVICE_TOKEN = os.environ.get("SERVICE_TOKEN", "").strip()
+SERVICE_CLIENT_ID = "service"
 DEFAULT_PROPERTY = os.environ.get("GA4_PROPERTY_ID", "").strip()
 DEFAULT_SITE = os.environ.get("GSC_SITE_URL", "").strip()
 
@@ -58,13 +63,22 @@ class AllowlistVerifier(GoogleTokenVerifier):
         return result
 
 
+class ServiceTokenGoogleProvider(GoogleProvider):
+    """Accepts SERVICE_TOKEN before the OAuth proxy checks its own JWT."""
+
+    async def load_access_token(self, token: str) -> AccessToken | None:
+        if SERVICE_TOKEN and hmac.compare_digest(token, SERVICE_TOKEN):
+            return AccessToken(token=token, client_id=SERVICE_CLIENT_ID, scopes=list(self.required_scopes or []))
+        return await super().load_access_token(token)
+
+
 def build_auth() -> GoogleProvider | None:
     client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")
     if not client_id:
         if os.environ.get("ALLOW_NO_AUTH") == "1":
             return None
         raise SystemExit("GOOGLE_OAUTH_CLIENT_ID is not set. Set ALLOW_NO_AUTH=1 only for local runs.")
-    provider = GoogleProvider(
+    provider = ServiceTokenGoogleProvider(
         client_id=client_id,
         client_secret=os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
         base_url=os.environ["BASE_URL"],
@@ -449,6 +463,13 @@ def gtm_get_workspace_changes(
     return result
 
 
+def require_person() -> None:
+    """The service token is read only. GTM writes need a person who signed in with Google."""
+    token = get_access_token()
+    if token is not None and token.client_id == SERVICE_CLIENT_ID:
+        raise ToolError("GTM writes are not available with the service token.")
+
+
 def gtm_own_workspace(workspace_path: str) -> dict:
     ws = gtm_call(gtm().accounts().containers().workspaces().get(path=workspace_path))
     if not ws.get("name", "").startswith(GTM_WORKSPACE_PREFIX):
@@ -488,6 +509,7 @@ def gtm_create_workspace(
     description: str = "",
 ) -> dict:
     """Create a new workspace for a change. Nothing is published."""
+    require_person()
     body = {"name": GTM_WORKSPACE_PREFIX + name, "description": description}
     ws = gtm_call(gtm().accounts().containers().workspaces().create(parent=gtm_container_path(container), body=body))
     return {"workspace_path": ws["path"], "name": ws["name"]}
@@ -501,6 +523,7 @@ def gtm_set_tag_parameter(
     value: str,
 ) -> dict:
     """Set one simple (template) parameter of a tag in an MCP workspace. Nothing is published."""
+    require_person()
     gtm_own_workspace(workspace_path)
     t = gtm_find_tag(workspace_path, tag)
     params = t.setdefault("parameter", [])
@@ -524,6 +547,7 @@ def gtm_create_tag(
     tag: Annotated[dict, Field(description="GTM REST Tag body, e.g. {\"name\": \"Google tag\", \"type\": \"googtag\", \"parameter\": [{\"type\": \"template\", \"key\": \"tagId\", \"value\": \"G-XXXX\"}], \"firingTriggerId\": [\"2147479572\"]}")],
 ) -> dict:
     """Create a tag in an MCP workspace. Nothing is published."""
+    require_person()
     gtm_own_workspace(workspace_path)
     created = gtm_call(gtm().accounts().containers().workspaces().tags().create(parent=workspace_path, body=tag))
     return {"tag_id": created.get("tagId"), "name": created.get("name")}
