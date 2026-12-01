@@ -10,7 +10,7 @@ The server reads Google data with a service account.
 - `ga4_list_properties`, `ga4_run_report`, `ga4_run_realtime_report`, `ga4_get_metadata`
 - `gsc_list_sites`, `gsc_search_analytics`, `gsc_inspect_url`, `gsc_list_sitemaps`
 - `gtm_list_containers`, `gtm_get_live_version`, `gtm_list_versions`, `gtm_get_version`, `gtm_get_workspace_changes`, `gtm_get_workspace` (read)
-- `gtm_create_workspace`, `gtm_set_tag_parameter`, `gtm_create_tag` (write, only in workspaces named `MCP: …`; there is no publish tool)
+- `gtm_create_workspace`, `gtm_set_tag_parameter`, `gtm_create_tag` (write, only in workspaces named `MCP - …`; there is no publish tool)
 
 ## Env
 

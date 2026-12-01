@@ -38,7 +38,7 @@ SCOPES = [
 
 # The server can only edit workspaces that it made itself. It has no publish or version tool,
 # so a person must review and publish each change in the GTM UI.
-GTM_WORKSPACE_PREFIX = "MCP: "
+GTM_WORKSPACE_PREFIX = "MCP - "
 
 ALLOWED_EMAILS = {
     e.strip().lower() for e in os.environ.get("ALLOWED_EMAILS", "").split(",") if e.strip()
@@ -100,7 +100,7 @@ mcp = FastMCP(
     "gramodesky-analytics",
     instructions=(
         "Read-only access to Google Analytics 4 (ga4_* tools), Google Search Console (gsc_* tools) "
-        "and Google Tag Manager (gtm_* tools). GTM write tools only edit workspaces named 'MCP: ...' "
+        "and Google Tag Manager (gtm_* tools). GTM write tools only edit workspaces named 'MCP - ...' "
         "and cannot publish: a person publishes in the GTM UI. "
         "Call ga4_list_properties, gsc_list_sites or gtm_list_containers first if you do not know the IDs. "
         "Dates use YYYY-MM-DD or GA4 relative values (today, yesterday, 28daysAgo)."
@@ -505,7 +505,7 @@ def gtm_get_workspace(
 @mcp.tool(annotations={"destructiveHint": False})
 def gtm_create_workspace(
     container: Annotated[str, Field(description="Public ID (GTM-XXXX) or API path")],
-    name: Annotated[str, Field(description="Short name. The server adds the prefix 'MCP: '.")],
+    name: Annotated[str, Field(description="Short name. The server adds the prefix 'MCP - '.")],
     description: str = "",
 ) -> dict:
     """Create a new workspace for a change. Nothing is published."""
@@ -517,7 +517,7 @@ def gtm_create_workspace(
 
 @mcp.tool(annotations={"destructiveHint": False})
 def gtm_set_tag_parameter(
-    workspace_path: Annotated[str, Field(description="Path of an 'MCP: ...' workspace")],
+    workspace_path: Annotated[str, Field(description="Path of an 'MCP - ...' workspace")],
     tag: Annotated[str, Field(description="Tag ID or exact tag name")],
     key: Annotated[str, Field(description="Parameter key, e.g. tagId or measurementIdOverride")],
     value: str,
@@ -543,7 +543,7 @@ def gtm_set_tag_parameter(
 
 @mcp.tool(annotations={"destructiveHint": False})
 def gtm_create_tag(
-    workspace_path: Annotated[str, Field(description="Path of an 'MCP: ...' workspace")],
+    workspace_path: Annotated[str, Field(description="Path of an 'MCP - ...' workspace")],
     tag: Annotated[dict, Field(description="GTM REST Tag body, e.g. {\"name\": \"Google tag\", \"type\": \"googtag\", \"parameter\": [{\"type\": \"template\", \"key\": \"tagId\", \"value\": \"G-XXXX\"}], \"firingTriggerId\": [\"2147479572\"]}")],
 ) -> dict:
     """Create a tag in an MCP workspace. Nothing is published."""
